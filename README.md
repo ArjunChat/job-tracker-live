@@ -4,7 +4,7 @@ Describe the job you want, get a live tracker of matching roles, and track every
 
 - **Sign in by email**: no passwords. Supabase sends a one-time sign-in link.
 - **Onboarding**: describe your search in a sentence, or pick an industry (17 options plus "Other") and fill in roles, location, job types and experience.
-- **Live tracker**: roles from **Adzuna** and **JSearch (Google for Jobs)**, ranked by freshness and fit. Off-field roles are left out, and every link is opened first: dead or expired postings are removed.
+- **Live tracker**: roles from **JSearch (Google for Jobs)** plus free sources **The Muse**, **Remotive** (remote roles) and, optionally, **USAJOBS** and **Adzuna**, ranked by freshness and fit. Off-field roles are left out, and every link is opened first: dead or expired postings are removed.
 - **Refreshes**: automatically once a day for everyone (Vercel Cron), on login if the last refresh is over 24 hours old, and whenever you press **Refresh now**.
 - **My applications**: a board with Saved, Applied, Interview, Offer and Closed columns, with drag and drop, dates, interview times, results and notes, a weekly goal and a response rate.
 - **Schedule**: upcoming interviews, deadlines and follow-ups.
@@ -29,7 +29,7 @@ Built with Next.js 14 and Supabase (Postgres with row level security, so each pe
 - **Adzuna**: sign up at <https://developer.adzuna.com>, create an app, and copy the **App ID** and **App Key** (free).
 - **JSearch**: subscribe to JSearch on RapidAPI (<https://rapidapi.com/letscrape-6bRBa3QguO5/api/jsearch>) and copy your **X-RapidAPI-Key**. The free tier has a monthly request limit; each refresh uses about one request per role (up to 3).
 
-Either source works alone; with both you get the widest coverage.
+JSearch is the main source. The Muse and Remotive need no key and are always on. USAJOBS (free key, government roles) and Adzuna are optional: leave their variables blank to skip them.
 
 ### 3. Vercel
 1. **Add New → Project → Import** the `job-tracker-live` GitHub repo.

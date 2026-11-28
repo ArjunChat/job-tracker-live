@@ -11,7 +11,7 @@ export default async function Home() {
       <section className="band">
         <div className="kick">Any industry · Any role</div>
         <h1>Tell us what you want. Get a live job tracker.</h1>
-        <p>Describe the job you are after. We find matching roles from Adzuna and Google for Jobs, check every link, rank the newest and best fits first, and keep track of every application until you get an offer.</p>
+        <p>Describe the job you are after. We find matching roles from Google for Jobs, The Muse and other job boards, check every link, rank the newest and best fits first, and keep track of every application until you get an offer.</p>
         <div className="steps">
           <div><b>1</b><span>Sign in with your email. No password needed.</span></div>
           <div><b>2</b><span>Describe your search in a sentence, or pick your industry and roles.</span></div>
