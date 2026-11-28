@@ -16,9 +16,9 @@ export async function middleware(request) {
   });
   const { data: { user } } = await supabase.auth.getUser();
   const path = request.nextUrl.pathname;
-  if (!user && (path.startsWith("/dashboard") || path.startsWith("/onboarding"))) {
+  if (!user && (path.startsWith("/dashboard") || path.startsWith("/onboarding") || path.startsWith("/reset"))) {
     const url = request.nextUrl.clone(); url.pathname = "/login"; return NextResponse.redirect(url);
   }
   return response;
 }
-export const config = { matcher: ["/dashboard/:path*", "/onboarding/:path*", "/api/refresh"] };
+export const config = { matcher: ["/dashboard/:path*", "/onboarding/:path*", "/reset", "/api/refresh"] };

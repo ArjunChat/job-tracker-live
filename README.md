@@ -2,7 +2,7 @@
 
 Describe the job you want, get a live tracker of matching roles, and track every application from saved to offer.
 
-- **Sign in by email**: no passwords. Supabase sends a one-time sign-in link.
+- **Email and password sign-in**, with a password reset by email.
 - **Onboarding**: describe your search in a sentence, or pick an industry (17 options plus "Other") and fill in roles, location, job types and experience.
 - **Live tracker**: roles from **JSearch (Google for Jobs)** plus free sources **The Muse**, **Remotive** (remote roles) and, optionally, **USAJOBS** and **Adzuna**, ranked by freshness and fit. Off-field roles are left out, and every link is opened first: dead or expired postings are removed.
 - **Refreshes**: automatically once a day for everyone (Vercel Cron), on login if the last refresh is over 24 hours old, and whenever you press **Refresh now**.
@@ -17,7 +17,7 @@ Built with Next.js 14 and Supabase (Postgres with row level security, so each pe
 
 ### 1. Supabase
 1. In your Supabase project, open **SQL Editor → New query**, paste the contents of `supabase/schema.sql`, and press **Run**.
-2. **Authentication → Sign In / Providers → Email**: make sure Email is enabled. Magic links work out of the box.
+2. **Authentication → Sign In / Providers → Email**: make sure Email is enabled. To let people in straight after sign-up, turn **Confirm email** off (otherwise they must click a confirmation link first).
 3. **Authentication → URL Configuration**:
    - **Site URL**: your Vercel address, e.g. `https://job-tracker-live.vercel.app`
    - **Redirect URLs**: add `https://job-tracker-live.vercel.app/auth/callback` and `http://localhost:3000/auth/callback`
