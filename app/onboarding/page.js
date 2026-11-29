@@ -3,7 +3,37 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { supabaseBrowser } from "@/lib/supabase-browser";
-import { INDUSTRIES, JOB_TYPES, parseDescription } from "@/lib/industries";
+import { INDUSTRIES, JOB_TYPES, parseDescription, parseResume } from "@/lib/industries";
+
+const TEMPLATE = "I'm a [student / new graduate / professional with X years] looking for [role 1] or [role 2] roles in [city, state]. I want [full-time / part-time / internship] work that is [remote / hybrid / on-site], starting [month, year]. My background is in [your degree or field], and I'm good at [two or three skills].";
+const EXAMPLES = [
+  ["Nursing", "I'm a new graduate looking for registered nurse roles in New York, NY. I want full-time work that is on-site, starting January 2027. My background is in nursing (BSN), and I'm good at patient care and BLS."],
+  ["Physical therapy", "I'm a student looking for physical therapist or rehab aide roles in New York, NY. I want part-time or internship work that is on-site, starting summer 2027. My background is in physical therapy."],
+  ["Data", "I'm a new graduate looking for data analyst or business intelligence analyst roles in New York, NY. I want full-time work that is hybrid, starting June 2027. I'm good at SQL, Excel and Tableau."],
+  ["Finance", "I'm an MBA student looking for financial analyst or investment banking analyst roles in New York, NY. I want internship or full-time work that is on-site, starting summer 2027."],
+];
+
+// Loads a script from cdnjs once (used for reading PDF and Word resumes in the browser)
+const loaded = {};
+function loadScript(src) {
+  return loaded[src] ||= new Promise((ok, fail) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => fail(new Error("Could not load the file reader")); document.head.appendChild(s); });
+}
+async function readResumeFile(file) {
+  const name = file.name.toLowerCase();
+  if (name.endsWith(".txt")) return await file.text();
+  if (name.endsWith(".pdf")) {
+    await loadScript("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js");
+    const lib = window.pdfjsLib; lib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    const doc = await lib.getDocument({ data: await file.arrayBuffer() }).promise; let out = "";
+    for (let i = 1; i <= Math.min(doc.numPages, 5); i++) { const c = await (await doc.getPage(i)).getTextContent(); out += c.items.map((x) => x.str + (x.hasEOL ? "\n" : " ")).join("") + "\n"; }
+    return out;
+  }
+  if (name.endsWith(".docx")) {
+    await loadScript("https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js");
+    return (await window.mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() })).value;
+  }
+  throw new Error("Use a PDF, Word (.docx) or text file.");
+}
 
 const OTHER = "__other";
 const blank = { description: "", industry: "", roles: [], location: "", arrangement: "", level: "", job_types: ["fulltime", "internship"], posted_within_days: 30, weekly_goal: 5 };
@@ -35,8 +65,8 @@ export default function Onboarding() {
   const set = (k, v) => setP((x) => ({ ...x, [k]: v }));
   const industry = indSel === OTHER ? p.industry : indSel;
 
-  function readDescription() {
-    const r = parseDescription(p.description);
+  function readDescription(text = p.description) {
+    const r = parseDescription(text);
     let n = 0;
     if (r.industry) { setIndSel(r.industry); set("industry", r.industry); n++; }
     if (r.roles?.length) { setRolesText(r.roles.join(", ")); n++; }
@@ -46,6 +76,30 @@ export default function Onboarding() {
     if (r.level) { set("level", r.level); n++; }
     if (r.job_types) { set("job_types", r.job_types); n++; }
     setMsg(n ? `Filled in ${n} setting${n > 1 ? "s" : ""} from your description. Check them below.` : "Nothing specific found. Fill in the details below.");
+  }
+
+  const [resumeMsg, setResumeMsg] = useState("");
+  const [copied, setCopied] = useState(false);
+  async function onResume(e) {
+    const file = e.target.files?.[0]; e.target.value = "";
+    if (!file) return;
+    setResumeMsg("Reading your resume…");
+    try {
+      const text = await readResumeFile(file);
+      if (text.trim().length < 40) throw new Error("No text found. If it's a scanned PDF, try a Word or text version.");
+      const r = parseResume(text);
+      if (r.industry) { setIndSel(r.industry); set("industry", r.industry); }
+      if (r.roles?.length) setRolesText(r.roles.join(", "));
+      if (r.location) set("location", r.location);
+      if (r.level) set("level", r.level);
+      if (r.job_types) set("job_types", r.job_types);
+      const line = `Looking for ${r.roles?.length ? r.roles.join(" or ").toLowerCase() : "roles"} roles${r.location ? " in " + r.location : ""}.${r.skills?.length ? " Skills: " + r.skills.join(", ") + "." : ""}`;
+      set("description", line);
+      setResumeMsg(`Read ${file.name}. We filled in your field, roles, location and level. Check them below and adjust anything. Your resume itself is not saved.`);
+    } catch (err) { setResumeMsg(String(err.message || err)); }
+  }
+  async function copyTemplate() {
+    try { await navigator.clipboard.writeText(TEMPLATE); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { set("description", TEMPLATE); }
   }
 
   function pickIndustry(v) {
@@ -76,10 +130,19 @@ export default function Onboarding() {
       <header className="top"><Link className="brand" href="/dashboard"><span className="logo">JT</span>Job Tracker Live</Link>{editing && <Link className="btn ghost sm" href="/dashboard">Back to tracker</Link>}</header>
       <form className="card" style={{ padding: 22, display: "grid", gap: 16, maxWidth: 820, margin: "0 auto" }} onSubmit={save}>
         <div><h2 style={{ fontSize: 26 }}>{editing ? "Edit your search" : "Set up your tracker"}</h2><p className="note" style={{ fontSize: 15, margin: "4px 0 0" }}>Describe what you want in your own words, then check the details. You can change them any time.</p></div>
+        <div className="upload">
+          <div><b>Have a resume?</b><div className="note">Upload it and we'll fill in the form for you. PDF, Word or text. It is read in your browser and not stored.</div>{resumeMsg && <div className="note" style={{ marginTop: 6, color: "var(--accent)" }}>{resumeMsg}</div>}</div>
+          <label className="btn ghost sm" style={{ cursor: "pointer" }}>Upload resume<input type="file" accept=".pdf,.docx,.txt" onChange={onResume} style={{ display: "none" }} /></label>
+        </div>
+        <div className="prompt">
+          <div className="row between"><b>Fill-in-the-blanks prompt</b><div className="row"><button type="button" className="btn ghost sm" onClick={copyTemplate}>{copied ? "Copied" : "Copy"}</button><button type="button" className="btn sm" onClick={() => set("description", TEMPLATE)}>Use it below</button></div></div>
+          <code>{TEMPLATE}</code>
+          <div className="row" style={{ gap: 6 }}><span className="note">Or start from an example:</span>{EXAMPLES.map(([k, v]) => <button type="button" key={k} className="chip" onClick={() => { set("description", v); readDescription(v); }}>{k}</button>)}</div>
+        </div>
         <div>
           <label className="l" htmlFor="desc">Describe what you're looking for</label>
-          <textarea id="desc" rows={3} value={p.description} onChange={(e) => set("description", e.target.value)} placeholder="e.g. Entry-level data analyst or marketing coordinator roles in New York, full-time, starting summer 2027." />
-          <div className="row" style={{ marginTop: 8 }}><button type="button" className="btn ghost sm" onClick={readDescription} disabled={!p.description.trim()}>Fill in details from my description</button><span className="note">{msg}</span></div>
+          <textarea id="desc" rows={4} value={p.description} onChange={(e) => set("description", e.target.value)} placeholder="e.g. Entry-level data analyst or marketing coordinator roles in New York, full-time, starting summer 2027." />
+          <div className="row" style={{ marginTop: 8 }}><button type="button" className="btn ghost sm" onClick={() => readDescription()} disabled={!p.description.trim()}>Fill in details from my description</button><span className="note">{msg}</span></div>
         </div>
         <div className="grid">
           <div className="full">

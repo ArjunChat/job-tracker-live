@@ -123,7 +123,7 @@ export default function Dashboard() {
       </header>
       {view === "jobs" && <Jobs {...{ profile, jobs, sort, setSort, refreshing, refresh, notice, trackedByJob, track, hide, openApp: setEditing }} />}
       {view === "apps" && <Board {...{ apps, profile, setGoal, moveApp, openApp: setEditing }} />}
-      {view === "sched" && <Schedule events={events} openApp={setEditing} />}
+      {view === "sched" && <Schedule events={events} apps={apps} openApp={setEditing} saveApp={saveApp} />}
       {editing && <AppDialog app={editing} onClose={() => setEditing(null)} onSave={saveApp} onRemove={removeApp} />}
       {toast && <div className="toast" role="status">{toast}</div>}
     </>
@@ -207,18 +207,130 @@ function Board({ apps, profile, setGoal, moveApp, openApp }) {
   );
 }
 
-function Schedule({ events, openApp }) {
-  const t = todayISO(); let last = "";
+const KIND = { int: "Interview", dl: "Deadline", fu: "Follow-up" };
+const PREP = ["Research the organisation and its recent news", "Re-read the posting and match it to your experience", "Prepare three examples (situation, action, result)", "Write two questions to ask them", "Test your video link or plan your route"];
+const readPrep = (id) => { try { return JSON.parse(localStorage.getItem("prep:" + id) || "[]"); } catch { return []; } };
+const writePrep = (id, v) => { try { localStorage.setItem("prep:" + id, JSON.stringify(v)); } catch {} };
+const evDate = (d) => new Date(String(d).length <= 10 ? d + "T12:00:00" : d);
+const dayDiff = (d) => Math.round((new Date(evDate(d).toDateString()) - new Date(new Date().toDateString())) / 864e5);
+const inDays = (n) => (n < 0 ? `${-n} day${n < -1 ? "s" : ""} overdue` : n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`);
+
+function calLink(e) {
+  const z = (d) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  let dates;
+  if (e.k === "int") { const s = new Date(e.d); dates = `${z(s)}/${z(new Date(s.getTime() + 36e5))}`; }
+  else { const s = String(e.d).slice(0, 10).replace(/-/g, ""); const n = new Date(String(e.d).slice(0, 10) + "T12:00:00"); n.setDate(n.getDate() + 1); dates = `${s}/${n.toISOString().slice(0, 10).replace(/-/g, "")}`; }
+  const text = `${e.k === "int" ? e.a.interview_type || "Interview" : KIND[e.k]}: ${e.a.role} at ${e.a.company}`;
+  return `https://calendar.google.com/calendar/render?${new URLSearchParams({ action: "TEMPLATE", text, dates, details: [e.a.url, e.a.notes].filter(Boolean).join("\n\n") })}`;
+}
+
+function Schedule({ events, apps, openApp, saveApp }) {
+  const [adding, setAdding] = useState(null);
+  const [prep, setPrep] = useState({});
+  const next = events.find((e) => e.k === "int");
+  useEffect(() => { if (next) setPrep((p) => ({ ...p, [next.a.id]: readPrep(next.a.id) })); }, [next?.a.id]);
+  const done = next ? prep[next.a.id] || [] : [];
+  const togglePrep = (i) => { const v = done.includes(i) ? done.filter((x) => x !== i) : [...done, i]; setPrep((p) => ({ ...p, [next.a.id]: v })); writePrep(next.a.id, v); };
+  const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i); const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; return { d, iso, ev: events.filter((e) => { const x = evDate(e.d); return x.toDateString() === d.toDateString(); }) }; });
+  const nudges = apps.filter((a) => a.stage === "Applied" && !a.follow_up_on && a.applied_on && dayDiff(a.applied_on) <= -7).slice(0, 3);
+  const quiet = apps.filter((a) => a.stage === "Saved" && !a.deadline).slice(0, 2);
+  let last = "";
   return (
     <>
-      <div style={{ marginBottom: 12 }}><h2 style={{ fontSize: 26 }}>Schedule</h2><p className="note" style={{ margin: "2px 0 0" }}>Interviews, deadlines and follow-ups from your applications, soonest first.</p></div>
-      <div className="sched">
-        {!events.length ? <div className="card empty">Nothing scheduled yet. Add an interview, a deadline or a follow-up date to an application and it shows here.</div> :
-          events.map((e, i) => { const d = new Date(String(e.d).length <= 10 ? e.d + "T12:00:00" : e.d); const days = Math.round((new Date(d.toDateString()) - new Date(new Date(t + "T12:00:00").toDateString())) / 864e5); const g = days < 0 ? "Overdue" : days === 0 ? "Today" : days <= 7 ? "This week" : "Later"; const head = g !== last; last = g;
-            return (<div key={i} style={{ display: "contents" }}>{head && <div className="grouph">{g}</div>}
-              <div className={"ev " + e.k}><div className="date"><small>{d.toLocaleDateString([], { month: "short" })}</small><span>{d.getDate()}</span></div><div><h3>{e.title}</h3><p>{e.a.company} · {e.a.role}{days > 0 ? ` · in ${days} day${days > 1 ? "s" : ""}` : ""}</p></div><button className="btn ghost sm" onClick={() => openApp(e.a)}>Open</button></div></div>); })}
+      <div className="row between" style={{ marginBottom: 12, alignItems: "flex-end" }}>
+        <div><h2 style={{ fontSize: 26 }}>Schedule</h2><p className="note" style={{ margin: "2px 0 0" }}>Interviews, deadlines and follow-ups, soonest first.</p></div>
+        <div className="row"><button className="btn ghost sm" onClick={() => setAdding({ kind: "fu" })}>+ Follow-up</button><button className="btn ghost sm" onClick={() => setAdding({ kind: "dl" })}>+ Deadline</button><button className="btn sm" onClick={() => setAdding({ kind: "int" })}>+ Interview</button></div>
       </div>
+
+      <div className="week" role="list" aria-label="Next 7 days">
+        {week.map((w, i) => (
+          <button key={w.iso} role="listitem" className={"day" + (i === 0 ? " today" : "")} onClick={() => setAdding({ kind: "int", date: w.iso })} title="Add something on this day">
+            <small>{i === 0 ? "Today" : w.d.toLocaleDateString([], { weekday: "short" })}</small><b>{w.d.getDate()}</b>
+            <span className="dots">{w.ev.slice(0, 4).map((e, j) => <i key={j} className={e.k} />)}</span>
+          </button>
+        ))}
+      </div>
+
+      {next && (
+        <div className="spot">
+          <div>
+            <small>Next interview · {inDays(dayDiff(next.d))}</small>
+            <h3>{next.a.role} at {next.a.company}</h3>
+            <p>{next.a.interview_type || "Interview"} · {new Date(next.d).toLocaleString([], { weekday: "long", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</p>
+            <div className="row" style={{ marginTop: 10 }}><a className="btn sm" href={calLink(next)} target="_blank" rel="noopener noreferrer">Add to Google Calendar</a><button className="btn ghost sm" onClick={() => openApp(next.a)}>Open application</button></div>
+          </div>
+          <div className="prep">
+            <div className="row between"><b>Prep checklist</b><span className="mono">{done.length}/{PREP.length} ready</span></div>
+            <div className="bar"><i style={{ width: `${(done.length / PREP.length) * 100}%` }} /></div>
+            {PREP.map((t, i) => <label key={i} className={done.includes(i) ? "on" : ""}><input type="checkbox" checked={done.includes(i)} onChange={() => togglePrep(i)} /> {t}</label>)}
+          </div>
+        </div>
+      )}
+
+      {(nudges.length > 0 || quiet.length > 0) && (
+        <div className="nudges">
+          {nudges.map((a) => <div key={a.id} className="nudge"><span>📬 You applied to <b>{a.company}</b> {-dayDiff(a.applied_on)} days ago. A short follow-up note helps.</span><button className="btn ghost sm" onClick={() => saveApp({ ...a, follow_up_on: todayISO() })}>Remind me today</button></div>)}
+          {quiet.map((a) => <div key={a.id} className="nudge"><span>⏳ <b>{a.role}</b> at {a.company} is saved but has no deadline.</span><button className="btn ghost sm" onClick={() => setAdding({ kind: "dl", appId: a.id })}>Add deadline</button></div>)}
+        </div>
+      )}
+
+      <div className="sched">
+        {!events.length ? (
+          <div className="card empty" style={{ display: "grid", gap: 12, justifyItems: "center" }}>
+            <span>Nothing scheduled yet. Add your first interview, deadline or follow-up and it shows here, with a countdown and a prep checklist.</span>
+            <div className="row"><button className="btn sm" onClick={() => setAdding({ kind: "int" })}>Add an interview</button><button className="btn ghost sm" onClick={() => setAdding({ kind: "dl" })}>Add a deadline</button></div>
+          </div>
+        ) : events.map((e, i) => {
+          const days = dayDiff(e.d); const d = evDate(e.d);
+          const g = days < 0 ? "Overdue" : days === 0 ? "Today" : days <= 7 ? "This week" : "Later"; const head = g !== last; last = g;
+          return (<div key={i} style={{ display: "contents" }}>{head && <div className="grouph">{g}</div>}
+            <div className={"ev " + e.k}><div className="date"><small>{d.toLocaleDateString([], { month: "short" })}</small><span>{d.getDate()}</span></div>
+              <div><h3>{e.title}</h3><p>{e.a.company} · {e.a.role} · <b>{inDays(days)}</b></p></div>
+              <div className="row"><a className="btn ghost sm" href={calLink(e)} target="_blank" rel="noopener noreferrer" title="Add to Google Calendar">📅</a><button className="btn ghost sm" onClick={() => openApp(e.a)}>Open</button></div></div></div>);
+        })}
+      </div>
+      {adding && <AddEvent init={adding} apps={apps} onClose={() => setAdding(null)} onSave={async (row) => { await saveApp(row); setAdding(null); }} />}
     </>
+  );
+}
+
+function AddEvent({ init, apps, onClose, onSave }) {
+  const ref = useRef(null);
+  useEffect(() => { ref.current?.showModal?.(); }, []);
+  const open = apps.filter((a) => a.stage !== "Closed");
+  const [f, setF] = useState({ kind: init.kind || "int", appId: init.appId || open[0]?.id || "new", company: "", role: "", date: init.date || "", time: "10:00", type: "Video", note: "" });
+  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  function submit(e) {
+    e.preventDefault();
+    if (!f.date) return;
+    const base = f.appId === "new" ? { company: f.company.trim(), role: f.role.trim(), stage: "Applied", applied_on: todayISO() } : { ...apps.find((a) => a.id === f.appId) };
+    if (!base.company || !base.role) return;
+    const patch = f.kind === "int" ? { interview_at: new Date(`${f.date}T${f.time || "09:00"}`).toISOString(), interview_type: f.type, stage: ["Saved", "Applied"].includes(base.stage) ? "Interview" : base.stage }
+      : f.kind === "dl" ? { deadline: f.date } : { follow_up_on: f.date, stage: base.stage === "Saved" ? "Applied" : base.stage, applied_on: base.applied_on || todayISO() };
+    const notes = f.note.trim() ? [base.notes, `${KIND[f.kind]} (${f.date}): ${f.note.trim()}`].filter(Boolean).join("\n") : base.notes || "";
+    onSave({ ...base, ...patch, notes });
+  }
+  return (
+    <dialog ref={ref} onClose={onClose} onCancel={onClose}>
+      <form className="dlg" onSubmit={submit}>
+        <h2 style={{ fontSize: 20 }}>Add to your schedule</h2>
+        <div className="seg" role="group" aria-label="What are you adding">{Object.entries(KIND).map(([k, l]) => <button type="button" key={k} aria-pressed={f.kind === k} onClick={() => set("kind", k)}>{l}</button>)}</div>
+        <div className="grid">
+          <div className="full"><label className="l" htmlFor="ae-app">For which application?</label>
+            <select id="ae-app" value={f.appId} onChange={(e) => set("appId", e.target.value)}>
+              {open.map((a) => <option key={a.id} value={a.id}>{a.role} · {a.company}</option>)}
+              <option value="new">+ A new one (not tracked yet)</option>
+            </select></div>
+          {f.appId === "new" && <><div><label className="l" htmlFor="ae-co">Organisation</label><input id="ae-co" type="text" required value={f.company} onChange={(e) => set("company", e.target.value)} /></div>
+            <div><label className="l" htmlFor="ae-ro">Role</label><input id="ae-ro" type="text" required value={f.role} onChange={(e) => set("role", e.target.value)} /></div></>}
+          <div><label className="l" htmlFor="ae-d">Date</label><input id="ae-d" type="date" required value={f.date} onChange={(e) => set("date", e.target.value)} /></div>
+          {f.kind === "int" ? <div><label className="l" htmlFor="ae-t">Time</label><input id="ae-t" type="time" value={f.time} onChange={(e) => set("time", e.target.value)} /></div> : <div />}
+          {f.kind === "int" && <div className="full"><label className="l">Interview type</label><div className="chips">{["Phone screen", "Video", "On-site", "Assessment", "Final round"].map((t) => <button type="button" key={t} className="chip" aria-pressed={f.type === t} onClick={() => set("type", t)}>{t}</button>)}</div></div>}
+          <div className="full"><label className="l" htmlFor="ae-n">Note (optional)</label><input id="ae-n" type="text" value={f.note} onChange={(e) => set("note", e.target.value)} placeholder={f.kind === "int" ? "e.g. With the hiring manager, Zoom link in email" : f.kind === "dl" ? "e.g. Needs a cover letter" : "e.g. Email the recruiter"} /></div>
+        </div>
+        <div className="row between"><span className="note">It also appears on the application's card.</span><div className="row"><button type="button" className="btn ghost sm" onClick={onClose}>Cancel</button><button className="btn sm">Add</button></div></div>
+      </form>
+    </dialog>
   );
 }
 
