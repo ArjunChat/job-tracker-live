@@ -15,7 +15,7 @@ export async function POST(request) {
   const { force } = await request.json().catch(() => ({}));
   const last = profile.last_refreshed_at ? new Date(profile.last_refreshed_at).getTime() : 0;
   if (!force && Date.now() - last < 24 * 36e5) return NextResponse.json({ skipped: true, last_refreshed_at: profile.last_refreshed_at });
-  if (force && Date.now() - last < 2 * 60e3) return NextResponse.json({ error: "Your tracker was refreshed less than 2 minutes ago. Try again shortly." }, { status: 429 });
+  if (force && Date.now() - last < 30e3) return NextResponse.json({ error: "Your tracker was refreshed a few seconds ago. Try again in half a minute." }, { status: 429 });
   try {
     const result = await refreshForUser(db, profile);
     return NextResponse.json({ ...result, last_refreshed_at: new Date().toISOString() });

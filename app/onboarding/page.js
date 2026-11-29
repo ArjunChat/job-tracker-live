@@ -64,13 +64,10 @@ export default function Onboarding() {
     if (!industry && !roles.length) { setMsg("Choose an industry or add at least one role."); return; }
     setBusy("Saving your search…"); setMsg("");
     const { data: { user } } = await db.auth.getUser();
-    const row = { user_id: user.id, description: p.description, industry, roles, location: p.location, arrangement: p.arrangement, level: p.level, job_types: p.job_types, posted_within_days: +p.posted_within_days || 30, weekly_goal: +p.weekly_goal || 5, onboarded: true };
+    const row = { user_id: user.id, description: p.description, industry, roles, location: p.location, arrangement: p.arrangement, level: p.level, job_types: p.job_types, posted_within_days: +p.posted_within_days || 30, weekly_goal: +p.weekly_goal || 5, onboarded: true, last_refreshed_at: null };
     const { error } = await db.from("profiles").upsert(row, { onConflict: "user_id" });
     if (error) { setBusy(""); setMsg(error.message); return; }
-    setBusy("Finding and checking roles… this takes about 20 seconds");
-    const res = await fetch("/api/refresh", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ force: true }) });
-    const out = await res.json().catch(() => ({}));
-    if (!res.ok && res.status !== 429) { setBusy(""); setMsg(out.error || "Could not find roles right now. Your search is saved; try Refresh on your tracker."); }
+    // The dashboard sees no recent refresh and finds roles straight away, showing what each source returned
     router.push("/dashboard");
   }
 
