@@ -1,5 +1,6 @@
 import "./globals.css";
-export const metadata = { title: "Job Tracker Live", description: "Describe the job you want, get a live tracker of matching roles, and track every application to an offer." };
+export const metadata = { title: "Job Tracker Live", description: "Describe the job you want, get a live tracker of matching roles, and track every application to an offer.", manifest: "/manifest.webmanifest", icons: { icon: "/icon-192.png", apple: "/apple-touch-icon.png" }, appleWebApp: { capable: true, title: "Job Tracker", statusBarStyle: "black-translucent" } };
+export const viewport = { themeColor: "#5B3FA0" };
 export default function RootLayout({ children }) {
   return (
     <html lang="en">

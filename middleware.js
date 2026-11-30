@@ -21,4 +21,4 @@ export async function middleware(request) {
   }
   return response;
 }
-export const config = { matcher: ["/dashboard/:path*", "/onboarding/:path*", "/reset", "/api/refresh"] };
+export const config = { matcher: ["/dashboard/:path*", "/onboarding/:path*", "/reset", "/api/refresh", "/api/import"] };

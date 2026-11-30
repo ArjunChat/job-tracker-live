@@ -93,3 +93,6 @@ drop trigger if exists profiles_touch on public.profiles;
 create trigger profiles_touch before update on public.profiles for each row execute function public.touch_updated_at();
 drop trigger if exists applications_touch on public.applications;
 create trigger applications_touch before update on public.applications for each row execute function public.touch_updated_at();
+
+-- Added Nov 2026: contacts and other per-application extras
+alter table public.applications add column if not exists extra jsonb default '{}'::jsonb;
