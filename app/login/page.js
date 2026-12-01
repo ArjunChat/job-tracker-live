@@ -14,7 +14,9 @@ export default function Login() {
   const [msg, setMsg] = useState({ kind: "", text: "" });
 
   useEffect(() => {
-    const e = new URLSearchParams(window.location.search).get("error");
+    const qs = new URLSearchParams(window.location.search);
+    if (qs.get("mode") === "signup") setMode("signup");
+    const e = qs.get("error");
     if (e === "link") setMsg({ kind: "err", text: "That link has expired or was already used. Sign in with your password, or ask for a new link." });
     db.auth.getUser().then(({ data }) => { if (data.user) goNext(); });
   }, []);
