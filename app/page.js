@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase-server";
 import { INDUSTRIES } from "@/lib/industries";
+import HeroScene from "./hero-scene";
 
 const FEATURES = [
   {
@@ -61,11 +62,10 @@ export default async function Home() {
           <div className="row lp-cta"><Link className="btn lp-big" href="/login?mode=signup">Create your free tracker</Link><a className="btn ghost lp-big" href="#features">See how it works</a></div>
           <ul className="lp-trust"><li>17 industries</li><li>Links checked daily</li><li>Works on your phone</li></ul>
         </div>
-        <div className="lp-hero-art" aria-hidden="true">
-          <div className="lp-glow" />
-          <div className="lp-browser"><div className="lp-dots"><i /><i /><i /></div><img src="/landing/schedule.webp" width="1180" height="755" alt="" /></div>
+        <HeroScene>
+          <div className="lp-browser"><div className="lp-dots"><i /><i /><i /></div><img src="/landing/schedule.webp" width="1180" height="755" alt="The tracker's schedule with the next interview and a prep checklist" /></div>
           <div className="lp-phone"><img src="/landing/phone.webp" width="780" height="1688" alt="" /></div>
-        </div>
+        </HeroScene>
       </section>
 
       <section className="lp-pains" aria-label="The problem">

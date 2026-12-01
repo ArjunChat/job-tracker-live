@@ -272,3 +272,13 @@ details.more summary{cursor:pointer;font-weight:700;font-size:14px;margin-top:6p
 .lp-final{margin-top:56px;background:var(--band);color:var(--band-ink);border-radius:26px;padding:56px 28px;text-align:center;display:grid;justify-items:center;gap:12px}
 .lp-final p{margin:0 0 10px;font-size:17px}
 .lp-foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;padding:28px 0 0;margin-top:40px;border-top:1px solid var(--line);color:var(--muted);font-size:13.5px}
+
+/* 3D hero */
+.lp-hero-art{perspective:1400px}
+.lp-3d{position:absolute;z-index:0;left:-14%;top:-24%;width:128%;height:148%;pointer-events:none;opacity:0;transition:opacity 1.2s ease;-webkit-mask-image:radial-gradient(closest-side,#000 84%,transparent 100%);mask-image:radial-gradient(closest-side,#000 84%,transparent 100%)}
+.lp-3d.on{opacity:1}
+.lp-tilt{position:relative;z-index:1;transform:rotateX(var(--rx,0deg)) rotateY(calc(var(--ry,0deg) - 6deg));transform-style:preserve-3d;transition:transform .25s ease-out}
+.lp-tilt .lp-phone{animation:lpUpZ .8s ease-out .2s both}
+@keyframes lpUpZ{from{opacity:0;transform:translateZ(60px) translateY(24px)}to{opacity:1;transform:translateZ(60px)}}
+@media (prefers-reduced-motion:reduce){.lp-tilt{transform:none}}
+@media (max-width:960px){.lp-3d{left:-10%;width:120%;top:-14%;height:128%}}
