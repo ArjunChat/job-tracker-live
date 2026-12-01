@@ -6,6 +6,7 @@ Describe the job you want, get a live tracker of matching roles, and track every
 - **Onboarding**: describe your search in a sentence, or pick an industry (17 options plus "Other") and fill in roles, location, job types and experience.
 - **Live tracker**: roles from **JSearch (Google for Jobs)** plus free sources **The Muse**, **Remotive** (remote roles) and, optionally, **USAJOBS** and **Adzuna**, ranked by freshness and fit. Off-field roles are left out, and every link is opened first: dead or expired postings are removed.
 - **Refreshes**: automatically once a day for everyone (Vercel Cron), on login if the last refresh is over 24 hours old, and whenever you press **Refresh now**.
+- **Residency and fellowship mode** for medical students: pick a specialty and what you're applying for (residency, fellowship, research year or away rotation). Residency spots aren't posted on job boards, so the tracker lists official program lists from teaching hospitals, links to FREIDA, ACGME, ERAS, Thalamus, NRMP and VSLO, and keeps only real resident, fellow and research roles from live searches.
 - **My applications**: a board with Saved, Applied, Interview, Offer and Closed columns, with drag and drop, dates, interview times, results and notes, a weekly goal and a response rate.
 - **Schedule**: upcoming interviews, deadlines and follow-ups.
 

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { supabaseBrowser } from "@/lib/supabase-browser";
 import { TYPE_LABEL, boardLinks } from "@/lib/industries";
+import { MED, directories, medicalFocus } from "@/lib/medical";
 
 const STAGES = [["Saved", "--st-saved"], ["Applied", "--st-applied"], ["Interview", "--st-interview"], ["Offer", "--st-offer"], ["Closed", "--st-closed"]];
 const STAGE_VAR = Object.fromEntries(STAGES);
@@ -158,19 +159,24 @@ function Jobs({ profile, jobs, sort, setSort, refreshing, refresh, notice, track
         <label><input type="checkbox" checked={fs} onChange={(e) => setFs(e.target.checked)} /> Shows salary</label></div>
         <span className="note">Refreshes automatically every 24 hours</span></div>
       {notice && <div className="notice">{notice}</div>}
+      {profile.industry === MED && (() => { const f = medicalFocus(profile); const st = (String(profile.location || "").match(/\b([A-Z]{2})\b/) || [])[1] || ""; return (
+        <div className="medkit">
+          <div><b>Residency toolkit{f.specialty ? ` · ${f.specialty}` : ""}</b><span className="note">Residency spots aren’t posted on job boards. Below are program lists from teaching hospitals plus real fellow and research roles; track each program, then apply through ERAS. ERAS and Thalamus don’t allow outside connections, so update a program’s stage here when it changes.</span></div>
+          <div className="medlinks">{directories(f.specialty, st).map((d) => <a key={d.name} href={d.url} target="_blank" rel="noopener noreferrer"><b>{d.name} ↗</b><span>{d.what}</span></a>)}</div>
+        </div>); })()}
       <div className="tablewrap">
         {!sorted.length ? <div className="empty">{refreshing ? "Finding roles and checking every link…" : "No roles yet. Press Refresh now, or widen your search with Edit search."}</div> : (
           <table><thead><tr><th>Organisation</th><th>Role</th><th>Posted</th><th>Location</th><th>Fit</th><th>Priority</th><th>Why it fits you</th><th>Link</th><th>Track</th></tr></thead>
-            <tbody>{sorted.map((j) => { const t = trackedByJob[j.id]; const isNew = j.posted_at && Date.now() - new Date(j.posted_at) < 72 * 36e5; const pr = j.score >= 70 ? "High" : j.score >= 45 ? "Medium" : "Low";
+            <tbody>{sorted.map((j) => { const t = trackedByJob[j.id]; const isNew = j.source !== "programs" && j.posted_at && Date.now() - new Date(j.posted_at) < 72 * 36e5; const pr = j.score >= 70 ? "High" : j.score >= 45 ? "Medium" : "Low";
               return (<tr key={j.id}>
                 <td className={"org" + (isNew ? " newp" : "")}>{j.company || "Not stated"}</td>
                 <td className="role">{j.title}<small>{TYPE_LABEL[j.job_type] || "Type not stated"}{j.salary ? " · " + j.salary : ""}</small></td>
-                <td style={{ whiteSpace: "nowrap" }}>{ago(j.posted_at)}</td>
+                <td style={{ whiteSpace: "nowrap" }}>{j.source === "programs" ? "Official list" : ago(j.posted_at)}</td>
                 <td>{j.location || (j.is_remote ? "Remote" : "Not stated")}</td>
                 <td><span className="pill">{j.fit}</span></td>
                 <td><span className={"pill " + (pr === "High" ? "hi" : pr === "Medium" ? "md" : "")}>{pr}</span> <span className="note">{j.score}</span></td>
                 <td className="why">{j.why}</td>
-                <td><a href={j.url} target="_blank" rel="noopener noreferrer" style={{ fontWeight: 600, whiteSpace: "nowrap" }}>Open posting ↗</a><br /><span className={"pill " + (j.link_status === "ok" ? "ok" : "src")} style={{ marginTop: 6 }}>{j.link_status === "ok" ? "Link checked" : "Site blocks checks"}</span></td>
+                <td><a href={j.url} target="_blank" rel="noopener noreferrer" style={{ fontWeight: 600, whiteSpace: "nowrap" }}>{j.source === "programs" ? "Open programs ↗" : "Open posting ↗"}</a><br /><span className={"pill " + (j.link_status === "ok" ? "ok" : "src")} style={{ marginTop: 6 }}>{j.link_status === "ok" ? "Link checked" : "Site blocks checks"}</span></td>
                 <td>{t ? <button className="btn ghost sm" style={{ background: "var(--st-applied)", color: "var(--chip-ink)", border: 0 }} onClick={() => openApp(t)}>{t.stage === "Closed" ? t.result || "Closed" : t.stage}</button> : <div className="row"><button className="btn ghost sm" onClick={() => track(j)}>+ Track</button><button className="btn ghost sm" onClick={() => hide(j)} aria-label={`Hide ${j.title}`}>Hide</button></div>}</td>
               </tr>); })}</tbody></table>
         )}

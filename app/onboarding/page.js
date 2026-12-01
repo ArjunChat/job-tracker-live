@@ -4,11 +4,13 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { supabaseBrowser } from "@/lib/supabase-browser";
 import { INDUSTRIES, JOB_TYPES, parseDescription, parseResume } from "@/lib/industries";
+import { MED, SPECIALTIES, PATHS, medicalFocus } from "@/lib/medical";
 
 const TEMPLATE = "I'm a [student / new graduate / professional with X years] looking for [role 1] or [role 2] roles in [city, state]. I want [full-time / part-time / internship] work that is [remote / hybrid / on-site], starting [month, year]. My background is in [your degree or field], and I'm good at [two or three skills].";
 const EXAMPLES = [
   ["Nursing", "I'm a new graduate looking for registered nurse roles in New York, NY. I want full-time work that is on-site, starting January 2027. My background is in nursing (BSN), and I'm good at patient care and BLS."],
   ["Physical therapy", "I'm a student looking for physical therapist or rehab aide roles in New York, NY. I want part-time or internship work that is on-site, starting summer 2027. My background is in physical therapy."],
+  ["Medical student", "I'm a fourth-year medical student applying for Internal Medicine residency programs in New York, NY through ERAS for the 2027 Match. I have passed USMLE Step 2."],
   ["Data", "I'm a new graduate looking for data analyst or business intelligence analyst roles in New York, NY. I want full-time work that is hybrid, starting June 2027. I'm good at SQL, Excel and Tableau."],
   ["Finance", "I'm an MBA student looking for financial analyst or investment banking analyst roles in New York, NY. I want internship or full-time work that is on-site, starting summer 2027."],
 ];
@@ -44,6 +46,11 @@ export default function Onboarding() {
   const [p, setP] = useState(blank);
   const [indSel, setIndSel] = useState("");
   const [rolesText, setRolesText] = useState("");
+  const ROLE_FOR = { residency: "residency", fellowship: "fellowship", research: "research fellow", away: "away rotation" };
+  function setMed(spec, path) {
+    setRolesText(`${spec} ${ROLE_FOR[path]}`);
+    set("job_types", path === "residency" ? ["residency", "fellowship"] : path === "away" ? ["residency", "internship"] : ["fellowship", "fulltime"]);
+  }
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState("");
   const [editing, setEditing] = useState(false);
@@ -75,6 +82,7 @@ export default function Onboarding() {
     if (r.arrangement) { set("arrangement", r.arrangement); n++; }
     if (r.level) { set("level", r.level); n++; }
     if (r.job_types) { set("job_types", r.job_types); n++; }
+    if (r.industry === MED) { const f = medicalFocus({ roles: [], description: text }); setMed(f.specialty || "Internal Medicine", f.path); }
     setMsg(n ? `Filled in ${n} setting${n > 1 ? "s" : ""} from your description. Check them below.` : "Nothing specific found. Fill in the details below.");
   }
 
@@ -89,7 +97,8 @@ export default function Onboarding() {
       if (text.trim().length < 40) throw new Error("No text found. If it's a scanned PDF, try a Word or text version.");
       const r = parseResume(text);
       if (r.industry) { setIndSel(r.industry); set("industry", r.industry); }
-      if (r.roles?.length) setRolesText(r.roles.join(", "));
+      if (r.industry === MED) { const f = medicalFocus({ roles: [], description: text }); setMed(f.specialty || "Internal Medicine", f.path); }
+      else if (r.roles?.length) setRolesText(r.roles.join(", "));
       if (r.location) set("location", r.location);
       if (r.level) set("level", r.level);
       if (r.job_types) set("job_types", r.job_types);
@@ -107,7 +116,8 @@ export default function Onboarding() {
     if (v !== OTHER) {
       set("industry", v);
       const defaults = Object.values(INDUSTRIES).map((x) => x.roles);
-      if (v && (!rolesText.trim() || defaults.includes(rolesText))) setRolesText(INDUSTRIES[v].roles);
+      if (v === MED) setMed("Internal Medicine", "residency");
+      else if (v && (!rolesText.trim() || defaults.includes(rolesText))) setRolesText(INDUSTRIES[v].roles);
       if (v === "Medical residency and fellowship") set("job_types", ["residency", "fellowship"]);
     } else set("industry", "");
   }
@@ -154,6 +164,15 @@ export default function Onboarding() {
             </select>
             {indSel === OTHER && <input type="text" style={{ marginTop: 8 }} value={p.industry} onChange={(e) => set("industry", e.target.value)} placeholder="Type your field, e.g. Sports management" autoFocus />}
           </div>
+          {indSel === MED && (() => { const f = medicalFocus({ roles: [rolesText] }); const spec = f.specialty || "Internal Medicine"; return (
+            <div className="full prompt" style={{ gap: 12 }}>
+              <b>Residency and fellowship mode</b>
+              <span className="note" style={{ margin: 0 }}>Residency positions aren’t posted on job boards, so your tracker lists programs from official directories and teaching hospitals, plus real fellow and research-year roles. Apply through ERAS; track every program here.</span>
+              <div className="grid" style={{ gap: 12 }}>
+                <div><label className="l" htmlFor="spec">Specialty</label><select id="spec" value={spec} onChange={(e) => setMed(e.target.value, f.path)}>{SPECIALTIES.map((s) => <option key={s}>{s}</option>)}</select></div>
+                <div><label className="l">Applying for</label><div className="chips">{PATHS.map(([k, l]) => <button type="button" key={k} className="chip" aria-pressed={f.path === k && !!rolesText} onClick={() => setMed(spec, k)}>{l}</button>)}</div></div>
+              </div>
+            </div>); })()}
           <div className="full"><label className="l" htmlFor="roles">Roles (comma separated)</label><input id="roles" type="text" value={rolesText} onChange={(e) => setRolesText(e.target.value)} placeholder="e.g. Data analyst, Marketing coordinator" /></div>
           <div><label className="l" htmlFor="loc">Location</label><input id="loc" type="text" value={p.location} onChange={(e) => set("location", e.target.value)} placeholder="e.g. New York, NY" /></div>
           <div><label className="l" htmlFor="arr">Work arrangement</label><select id="arr" value={p.arrangement} onChange={(e) => set("arrangement", e.target.value)}><option value="">Any</option><option>Remote</option><option>Hybrid</option><option>On-site</option></select></div>
