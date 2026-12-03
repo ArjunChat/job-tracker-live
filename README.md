@@ -20,8 +20,8 @@ Built with Next.js 14 and Supabase (Postgres with row level security, so each pe
 1. In your Supabase project, open **SQL Editor → New query**, paste the contents of `supabase/schema.sql`, and press **Run**.
 2. **Authentication → Sign In / Providers → Email**: make sure Email is enabled. To let people in straight after sign-up, turn **Confirm email** off (otherwise they must click a confirmation link first).
 3. **Authentication → URL Configuration**:
-   - **Site URL**: your Vercel address, e.g. `https://job-tracker-live.vercel.app`
-   - **Redirect URLs**: add `https://job-tracker-live.vercel.app/auth/callback` and `http://localhost:3000/auth/callback`
+   - **Site URL**: your Vercel address, e.g. `https://job-tracker-live-nyu.vercel.app`
+   - **Redirect URLs**: add `https://job-tracker-live-nyu.vercel.app/auth/callback` and `http://localhost:3000/auth/callback`
 4. **Project Settings → API**: copy the **Project URL**, the **anon public** key and the **service_role** key (keep the service role key secret).
 
 > Supabase's built-in email sender is limited to a few sign-in emails per hour. Before sharing the site widely, add your own SMTP sender under **Authentication → Emails → SMTP Settings** (Resend or SendGrid have free tiers).
